@@ -26,6 +26,8 @@ Use this guide whenever creating, redesigning, or improving `.aspx`, `.master`, 
 - **Avoid CDN-only dependencies:** Reuse local stylesheets/scripts whenever the app runs on intranet or restricted networks.
 - **No ASPX comment traps:** Keep `<%-- ... --%>` comments *outside* `<asp:...>` tags, with no stray spaces and no nested closers. Inside `<script>`, use `//` comments.
 - **Cross-browser CSS/JS:** Use standard CSS flexbox/grid and ES5-safe JavaScript that behaves consistently across Chrome, Edge, Firefox, and Safari on both desktop and mobile widths.
+- **Iframe-safe overlays & modals:** When views embed upload/detail pages inside tall `height: 100%` iframes, do not rely solely on `position: fixed; align-items: center;`. Compute the visible viewport center via `window.frameElement` / `window.top` (with a fallback to the clicked element's `getBoundingClientRect().top` for cross-origin iframes), clamp within iframe bounds, and allow `overflow-y: auto`.
+- **Independent, fail-safe shared JS & cache busting:** Keep shared scripts loaded by `.master` pages dependency-free, wrap optional browser APIs (`sessionStorage`, `window.frameElement`, focus options) in `try/catch`, preserve existing `OnClientClick` attributes, and bump `?v=...` cache-bust query strings on `.master` script/style includes.
 
 ## 3. Visual Verification
-- After editing `.aspx` or CSS layout files, compile with `aspnet_compiler.exe` (omitting `-u` when checking markup) and verify the rendered page live in a browser (checking layout, alignment, responsiveness, and console errors).
+- After editing `.aspx`, `.master`, or CSS/JS files, compile with `aspnet_compiler.exe` (omitting `-u` when checking markup) and verify every affected host layout live in a browser (standalone page, scrolled tall `height: 100%` iframe, and `UpdatePanel` partial postback) with zero JS console errors.

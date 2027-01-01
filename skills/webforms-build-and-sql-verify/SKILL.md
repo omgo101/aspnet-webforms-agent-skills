@@ -43,7 +43,9 @@ BEGIN TRAN;
 ROLLBACK TRAN;
 ```
 
+- **Idempotent Stored Procedure Deployments:** Prefer `IF OBJECT_ID('dbo.ProcName','P') IS NULL EXEC('CREATE PROCEDURE dbo.ProcName AS BEGIN SET NOCOUNT ON; END'); GO ALTER PROCEDURE dbo.ProcName ...` over `DROP PROCEDURE` so existing production `GRANT EXECUTE` permissions are preserved.
+
 ## 4. Optional Automated Hooks
 You can wire `hooks/hooks.json` in your `.agents/` directory to run:
 - `pretool-sql-guard.ps1` (`PreToolUse` on `run_command`) — prompts for confirmation when SQL mutations, `-i` script files, or non-metadata `EXEC` calls lack `ROLLBACK` / `SET NOEXEC ON`.
-- `posttool-webforms-check.ps1` (`PostToolUse` on `edit_file|write_file`) — immediately flags invalid ASPX comments, C# 6+ syntax, and curly-brace mismatches.
+- `posttool-webforms-check.ps1` (`PostToolUse` on `edit_file|write_file`) — immediately flags invalid ASPX comments, C# 6+ syntax (including inline `out` declarations without false-positiving on C# 5.0 method signatures), accidental C# `//` comments inside verbatim `@"..."` SQL strings, and curly-brace mismatches.

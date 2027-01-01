@@ -27,7 +27,7 @@ Most public agent-skill packs target modern Node.js, React, or CI/CD workflows. 
 | --- | --- | --- |
 | [`hooks/hooks.json`](hooks/hooks.json) | — | Sample hook wiring for tool-use guards. |
 | [`hooks/scripts/pretool-sql-guard.ps1`](hooks/scripts/pretool-sql-guard.ps1) | `PreToolUse` (`run_command`) | Flags SQL mutations (`UPDATE`, `DELETE`, `DROP`, `TRUNCATE`, `ALTER`, `INSERT`, `MERGE`), external `sqlcmd -i` scripts, and non-metadata `EXEC`/`EXECUTE` calls unless guarded by `ROLLBACK` or `SET NOEXEC ON`. |
-| [`hooks/scripts/posttool-webforms-check.ps1`](hooks/scripts/posttool-webforms-check.ps1) | `PostToolUse` (`edit_file\|write_file`) | Checks edited `.aspx`/`.master`/`.ascx` files for invalid `<%-- --%>` comments (inside `<asp:...>` tags, stray spaces, nested/unmatched closers) and `.cs` files for C# 6+ syntax (`$""`, `??=`, `nameof()`, `?.`, inline `out`) plus string/comment-aware curly-brace mismatches. |
+| [`hooks/scripts/posttool-webforms-check.ps1`](hooks/scripts/posttool-webforms-check.ps1) | `PostToolUse` (`edit_file\|write_file`) | Checks edited `.aspx`/`.master`/`.ascx` files for invalid `<%-- --%>` comments (inside `<asp:...>` tags, stray spaces, nested/unmatched closers) and `.cs` files for C# 6+ syntax (`$""`, `??=`, `nameof()`, `?.`, inline `out` excluding C# 5.0 method signatures), accidental C# `//` comments inside verbatim `@"..."` SQL strings, and string/comment-aware curly-brace mismatches. |
 
 ### Starter Project Rules
 
@@ -54,6 +54,7 @@ npx skills add omgo101/aspnet-webforms-agent-skills --skill webforms-build-and-s
    - `<YOUR_SQL_SERVER>`
    - `<YOUR_DATABASE>`
 3. Keep agent definitions and skills lean—treat them as reference helpers, and always trust live code and live database schemas over static notes.
+4. **Avoid duplicate hook runs:** If you configure hooks both globally (`~/.gemini/config/hooks.json`) and inside a project (`.agents/hooks.json`), keep them in one place or have the global scripts exit with `{}` when the active workspace already declares the same hook name in `.agents/hooks.json`.
 
 ## Contributing
 

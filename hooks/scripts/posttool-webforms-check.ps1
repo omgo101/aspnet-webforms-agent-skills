@@ -66,9 +66,23 @@ try {
             if ($line -match '\?\.\w') {
                 $warnings.Add("Line $($i + 1): null-conditional operator (?.) is unsupported in C# 5.0 / .NET 4.5.")
             }
-            # Catch C# 7 inline 'out' variable declarations (e.g. out int n / out var x).
-            if ($line -match '\bout\s+(?:var|int|long|short|byte|bool|decimal|double|float|string|DateTime|Guid)\s+[A-Za-z_]\w*') {
-                $warnings.Add("Line $($i + 1): C# 7 inline 'out' variable declaration is unsupported in C# 5.0 / .NET 4.5. Declare the variable before the call.")
+            # REASON: [2027-01-01 16:08 IST] Catch C# 7 inline 'out' declarations while excluding valid C# 5.0 single-line and multi-line method/delegate parameter signatures.
+            if ($line -match '\bout\s+var\s+[A-Za-z_]\w*') {
+                $warnings.Add("Line $($i + 1): C# 7 inline 'out var' declaration is unsupported in C# 5.0 / .NET 4.5. Declare the variable before the call.")
+            }
+            elseif ($line -match '\bout\s+(?:int|long|short|byte|bool|decimal|double|float|string|DateTime|Guid)\s+[A-Za-z_]\w*') {
+                $sigPattern = '^\s*(?:(?:public|private|protected|internal|static|virtual|override|abstract|sealed|extern|new|partial|async)\s+)+[\w<>\[\],\.\?]+\s+[A-Za-z_]\w*\s*(?:<[^>]+>)?\s*\('
+                $isMethodSig = ($line -match $sigPattern -and $trimmed -notmatch ';\s*$')
+                if (-not $isMethodSig -and $trimmed -notmatch ';\s*$') {
+                    for ($k = $i - 1; $k -ge [Math]::Max(0, $i - 4); $k--) {
+                        $prev = $lines[$k].Trim()
+                        if ($prev -match $sigPattern) { $isMethodSig = $true; break }
+                        if (-not $prev.EndsWith(',')) { break }
+                    }
+                }
+                if (-not $isMethodSig) {
+                    $warnings.Add("Line $($i + 1): C# 7 inline 'out' variable declaration is unsupported in C# 5.0 / .NET 4.5. Declare the variable before the call.")
+                }
             }
             if ($warnings.Count -ge 5) { break }
         }
@@ -92,15 +106,25 @@ try {
                     $idx += 2; continue
                 }
             }
+            # REASON: [2027-01-01 16:08 IST] Inspect verbatim @"..." SQL strings for accidental C# '//' line comments (invalid T-SQL) while ignoring URLs like http:// or https://.
             if ($ch -eq '@' -and ($idx + 1) -lt $csLen -and $csText[$idx + 1] -eq '"') {
+                $vsStartLine = $ln
+                $vsInnerStart = $idx + 2
+                $vsInnerEnd = $csLen
                 $idx += 2
                 while ($idx -lt $csLen) {
                     if ($csText[$idx] -eq "`n") { $ln++ }
                     elseif ($csText[$idx] -eq '"') {
                         if (($idx + 1) -lt $csLen -and $csText[$idx + 1] -eq '"') { $idx++ }
-                        else { $idx++; break }
+                        else { $vsInnerEnd = $idx; $idx++; break }
                     }
                     $idx++
+                }
+                if ($warnings.Count -lt 10 -and $vsInnerEnd -gt $vsInnerStart) {
+                    $vsText = $csText.Substring($vsInnerStart, $vsInnerEnd - $vsInnerStart)
+                    if (($vsText -match '(?m)^[ \t]*//') -and ($vsText -match '(?i)\b(SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|JOIN|EXEC(?:UTE)?|DECLARE|BEGIN|MERGE)\b')) {
+                        $warnings.Add("Line $($vsStartLine): Found C# '//' comment inside a verbatim @`"...`" SQL string (invalid T-SQL). Use SQL '--' comments inside the string or place C# '//' comments above the string.")
+                    }
                 }
                 continue
             }

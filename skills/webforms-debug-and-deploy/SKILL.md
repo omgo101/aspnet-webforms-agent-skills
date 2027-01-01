@@ -17,6 +17,7 @@ Use this guide when debugging stubborn defects, touching high-risk workflows, or
 
 ## 1. Root-Cause Debugging Loop (Stop-the-Line)
 1. **Reproduce & Capture:** Note the exact page, logged-in role, inputs, filter selections, and observed error or SQL behavior.
+   - If `OnClientClick="return confirm(...)"` buttons silently show no popup, spinner, or postback, test in a fresh tab / Private Window / alternate browser first (browser dialog suppression makes `confirm()` return `false` silently).
 2. **Localize:** Inspect the live `.aspx`/`.aspx.cs`, shared helpers, and live SQL schema/SP definitions directly. Never copy assumptions from another module or page.
 3. **Isolate Root Cause:** Pinpoint the exact failing condition, query, `UpdatePanel` postback, or permission check. **Stop-the-line rule:** if a fix fails, do not stack speculative patches—stop and re-diagnose from the real output.
 4. **Minimal Targeted Fix:** Apply the smallest safe change that fixes the root cause while preserving existing control IDs, method signatures, and business workflows.
@@ -30,12 +31,14 @@ Do not rationalize away verification steps:
 | "Tiny 1-line edit — skip build" | Run `aspnet_compiler.exe` to a fresh temp folder (omit `-u` for `.aspx`/`.master`/`.ascx` markup edits). |
 | "SQL looks obvious — skip rollback test" | Verify against the live schema inside `BEGIN TRAN; ... ROLLBACK TRAN;` using `sqlcmd -I`. |
 | "Fixed one page — assume siblings still work" | Inspect shared dashboards/SPs and verify sibling modules are unaffected. |
+| "Shared modal/JS works on a standalone test page — ship it" | Also test inside a tall `height: 100%` iframe (top and scrolled) plus `UpdatePanel` postbacks, and bump `?v=...` on `.master` script tags. |
 | "High-risk flow (payments, approvals, calculations, status changes, bulk updates) — quick skim is enough" | Run a fresh-eyes read-only review via `webforms-auditor` before finishing. |
 
 ## 3. Live IIS & SQL Server Deployment Checklist
 Include a concise handoff block whenever a fix is ready for production:
 
 - **Exact File Copy List:** List only the modified `.aspx`, `.aspx.cs`, `.ascx`, `.master`, `App_Code/*.cs`, and CSS/JS files. Confirm zero temp, backup, or unrelated files are included.
+- **Live vs. Backup Drift Check:** If live screenshots or server files show newer UI elements or assets absent from your local copy, merge only your exact changed lines into the live files rather than blindly overwriting `.aspx` or `.master` files.
 - **`Web.config` Safety Check:** Confirm no local SQL connection strings, `debug="true"`, or local developer file paths were added or left behind.
 - **SQL Release Package:**
   - If DB changes exist, provide: (a) an idempotent deploy script, (b) a backup/rollback script, and (c) exact deploy order (DB first vs. IIS files first).
